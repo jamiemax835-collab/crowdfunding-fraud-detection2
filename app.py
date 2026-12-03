@@ -31,30 +31,44 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
-    html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
-    .stApp { background: #f4f7fb; }
-    [data-testid="stSidebar"] { background: #101c33; }
-    [data-testid="stSidebar"] * { color: #edf3ff !important; }
-    .brand {font-family:'Manrope',sans-serif;font-size:25px;font-weight:800;color:#ffffff;padding:8px 0 2px;}
-    .brand-sub {font-size:11px;letter-spacing:2px;color:#9eb2d3;margin-bottom:25px;}
-    .page-title {font-family:'Manrope',sans-serif;font-size:29px;font-weight:800;color:#14213d;margin:2px 0 3px;}
-    .page-sub {color:#66758c;font-size:14px;margin-bottom:20px;}
-    .metric-card {background:#ffffff;border:1px solid #e5ebf3;border-radius:14px;padding:18px 18px 15px;box-shadow:0 3px 12px rgba(25,45,80,.04);}
-    .metric-label {font-size:12px;color:#718096;font-weight:600;text-transform:uppercase;letter-spacing:.7px;}
-    .metric-value {font-family:'Manrope',sans-serif;font-size:27px;color:#14213d;font-weight:800;margin-top:7px;}
-    .metric-note {font-size:11px;color:#7c8ba1;margin-top:3px;}
-    .panel {background:white;border:1px solid #e5ebf3;border-radius:14px;padding:18px;margin-bottom:14px;}
-    .source-banner {background:#eef5ff;border:1px solid #d7e6fb;border-left:4px solid #477fc2;border-radius:10px;padding:12px 15px;color:#29466d;font-size:13px;margin:10px 0 18px;}
-    .warning-banner {background:#fff8e8;border:1px solid #f3dfae;border-left:4px solid #d69a27;border-radius:10px;padding:12px 15px;color:#725313;font-size:13px;margin:10px 0 18px;}
-    .pill {display:inline-block;padding:5px 10px;border-radius:20px;font-size:11px;font-weight:700;}
-    .pill-green {background:#e4f7ed;color:#147d49;}
-    .pill-orange {background:#fff1dc;color:#a85d00;}
-    .pill-red {background:#ffe6e6;color:#b42318;}
-    div.stButton > button {border-radius:9px;font-weight:700;min-height:42px;}
-    .stTabs [data-baseweb="tab-list"] {gap:8px;}
-    .stTabs [data-baseweb="tab"] {background:white;border-radius:8px 8px 0 0;padding:10px 16px;}
-    footer {visibility:hidden;}
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+:root { --bg:#080d18; --surface:#111a2b; --surface2:#172338; --line:#26364f; --text:#edf3ff; --muted:#9aabc4; --red:#f04452; --cyan:#38bdf8; }
+html, body, [class*="css"] { font-family:'DM Sans',sans-serif; }
+.stApp { background:radial-gradient(circle at 85% 0%,#172541 0,#0b1220 36%,#080d18 75%); color:var(--text); }
+[data-testid="stHeader"] { background:rgba(8,13,24,.88); }
+[data-testid="stSidebar"] { background:linear-gradient(180deg,#111c30 0%,#090f1c 100%); border-right:1px solid #26364f; }
+[data-testid="stSidebar"] * { color:#e7eefb !important; }
+[data-testid="stSidebar"] [data-testid="stRadio"] label { background:#172338; border:1px solid #26364f; border-radius:10px; padding:8px 10px; margin:3px 0; }
+.brand {font-family:'Manrope',sans-serif;font-size:27px;font-weight:800;color:#fff;padding:10px 0 2px;letter-spacing:-.8px;}
+.brand-sub {font-size:10px;letter-spacing:2.4px;color:#91a7c8;margin-bottom:25px;}
+.page-title {font-family:'Manrope',sans-serif;font-size:30px;font-weight:800;color:#f4f7ff;margin:2px 0 5px;letter-spacing:-.8px;}
+.page-sub {color:#9aabc4;font-size:14px;margin-bottom:22px;}
+.metric-card {background:linear-gradient(145deg,#17243a,#101a2b);border:1px solid #2a3b56;border-radius:16px;padding:19px 18px 17px;box-shadow:0 12px 30px rgba(0,0,0,.22);min-height:116px;}
+.metric-label {font-size:11px;color:#9aabc4;font-weight:700;text-transform:uppercase;letter-spacing:1px;}
+.metric-value {font-family:'Manrope',sans-serif;font-size:29px;color:#f5f8ff;font-weight:800;margin-top:9px;}
+.metric-note {font-size:11px;color:#91a2bc;margin-top:4px;}
+.panel {background:linear-gradient(145deg,#131f33,#0f1929);border:1px solid #293b57;border-radius:16px;padding:18px;margin-bottom:15px;box-shadow:0 10px 26px rgba(0,0,0,.16);}
+.source-banner {background:#102a40;border:1px solid #1d5877;border-left:4px solid #38bdf8;border-radius:11px;padding:12px 15px;color:#c9eaff;font-size:13px;margin:10px 0 18px;}
+.warning-banner {background:#332719;border:1px solid #765321;border-left:4px solid #e5a83b;border-radius:11px;padding:12px 15px;color:#ffe3a6;font-size:13px;margin:10px 0 18px;}
+.pill {display:inline-block;padding:5px 10px;border-radius:20px;font-size:11px;font-weight:700;}
+.pill-green {background:#123c34;color:#6ee7b7;}.pill-orange {background:#49351c;color:#f8c66b;}.pill-red {background:#4b202b;color:#ff9aa5;}
+h1,h2,h3,h4,h5,p,li,label,.stMarkdown {color:inherit;}
+[data-testid="stMetric"] {background:#17243a;border:1px solid #2a3b56;padding:14px;border-radius:13px;}
+[data-testid="stMetricLabel"] {color:#a6b6ce!important;}
+[data-testid="stMetricValue"] {color:#f5f8ff!important;}
+[data-testid="stDataFrame"],[data-testid="stTable"] {background:#111a2b;border:1px solid #293b57;border-radius:12px;overflow:hidden;}
+[data-testid="stFileUploader"] section {background:#111d30;border:1px dashed #405675;border-radius:12px;}
+[data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,[data-testid="stSelectbox"] div[data-baseweb="select"] > div,[data-testid="stTextArea"] textarea {background:#111d30!important;color:#f2f6ff!important;border-color:#344862!important;}
+[data-testid="stSlider"] [data-testid="stMarkdownContainer"] {color:#cbd6e8;}
+.stTabs [data-baseweb="tab-list"] {gap:8px;border-bottom:1px solid #293b57;}
+.stTabs [data-baseweb="tab"] {background:#111a2b;border:1px solid #293b57;border-radius:9px 9px 0 0;padding:10px 16px;color:#cbd6e8;}
+.stTabs [aria-selected="true"] {background:#26354e!important;color:#fff!important;}
+div.stButton > button,div.stDownloadButton > button {border-radius:10px;font-weight:700;min-height:43px;border:1px solid #3b4e6b;background:#1a2940;color:#f4f7ff;}
+div.stButton > button[kind="primary"] {background:linear-gradient(90deg,#d92f43,#f04452);border:0;color:white;}
+div.stButton > button:hover,div.stDownloadButton > button:hover {border-color:#f04452;color:white;}
+hr {border-color:#293b57;}
+small,.stCaption,[data-testid="stCaptionContainer"] {color:#8fa2bf!important;}
+footer {visibility:hidden;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -277,7 +291,7 @@ def get_admin_status():
 
 # Sidebar / navigation
 with st.sidebar:
-    st.markdown('<div class="brand">🛡️ CrowdGuard</div><div class="brand-sub">DONATION INTELLIGENCE</div>', unsafe_allow_html=True)
+    st.markdown('<div class="brand">🛡️ CrowdGuard</div><div class="brand-sub">DONATION INTELLIGENCE</div><div style="height:3px;width:58px;background:linear-gradient(90deg,#f04452,#38bdf8);border-radius:9px;margin:-12px 0 20px;"></div>', unsafe_allow_html=True)
     page = st.radio(
         "NAVIGATION",
         ["Overview", "Analyse Donations", "Dataset Explorer", "Model Lab", "History", "About"],
@@ -346,7 +360,7 @@ if page == "Overview":
         counts.columns = ["Risk level", "Donations"]
         fig = px.bar(counts, x="Risk level", y="Donations", color="Risk level",
                      color_discrete_map={"Low":"#16a36a","Medium":"#f2a93b","High":"#dc5252"})
-        fig.update_layout(height=310, margin=dict(l=10,r=10,t=10,b=10), plot_bgcolor="white", paper_bgcolor="white")
+        fig.update_layout(height=310, margin=dict(l=10,r=10,t=10,b=10), plot_bgcolor="#131f33", paper_bgcolor="#131f33", font_color="#e7eefb")
         st.plotly_chart(fig, use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
     with right:
@@ -354,7 +368,7 @@ if page == "Overview":
         st.subheader("Risk summary")
         fig2 = px.pie(counts, names="Risk level", values="Donations", hole=.65,
                       color="Risk level", color_discrete_map={"Low":"#16a36a","Medium":"#f2a93b","High":"#dc5252"})
-        fig2.update_layout(height=310, margin=dict(l=5,r=5,t=10,b=5), showlegend=True)
+        fig2.update_layout(height=310, margin=dict(l=5,r=5,t=10,b=5), showlegend=True, font_color="#e7eefb", paper_bgcolor="#131f33", plot_bgcolor="#131f33")
         st.plotly_chart(fig2, use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
     st.markdown("#### Latest records requiring review")
@@ -461,7 +475,7 @@ elif page == "Dataset Explorer":
     if numeric_cols:
         selected = st.selectbox("Explore numeric column", numeric_cols)
         fig = px.histogram(df, x=selected, nbins=30, title=f"Distribution of {selected}")
-        fig.update_layout(height=320, plot_bgcolor="white", paper_bgcolor="white")
+        fig.update_layout(height=320, plot_bgcolor="#131f33", paper_bgcolor="#131f33", font_color="#e7eefb")
         st.plotly_chart(fig, use_container_width=True)
 
 # -------------------------------------------------------------------
