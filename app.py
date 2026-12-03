@@ -14,7 +14,8 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import classification_report, confusion_matrix, accuracy_score
+from sklearn.metrics import (classification_report, confusion_matrix, accuracy_score,
+                              precision_score, recall_score, f1_score)
 
 # -------------------------------------------------------------------
 # Crowdfunding Donation Fraud Detection System
@@ -44,6 +45,8 @@ st.markdown("""
     .metric-value {font-family:'Manrope',sans-serif;font-size:27px;color:#14213d;font-weight:800;margin-top:7px;}
     .metric-note {font-size:11px;color:#7c8ba1;margin-top:3px;}
     .panel {background:white;border:1px solid #e5ebf3;border-radius:14px;padding:18px;margin-bottom:14px;}
+    .source-banner {background:#eef5ff;border:1px solid #d7e6fb;border-left:4px solid #477fc2;border-radius:10px;padding:12px 15px;color:#29466d;font-size:13px;margin:10px 0 18px;}
+    .warning-banner {background:#fff8e8;border:1px solid #f3dfae;border-left:4px solid #d69a27;border-radius:10px;padding:12px 15px;color:#725313;font-size:13px;margin:10px 0 18px;}
     .pill {display:inline-block;padding:5px 10px;border-radius:20px;font-size:11px;font-weight:700;}
     .pill-green {background:#e4f7ed;color:#147d49;}
     .pill-orange {background:#fff1dc;color:#a85d00;}
@@ -90,7 +93,7 @@ def init_database():
 
 def save_history(filename, result_df, model_name):
     init_database()
-    suspicious = int((result_df["risk_level"] == "High").sum())
+    suspicious = int((result_df["risk_level"].isin(["High", "Medium"])).sum())
     payload = result_df.head(500).to_json(orient="records", date_format="iso")
     with get_engine().begin() as conn:
         conn.execute(text("""
@@ -130,14 +133,7 @@ def make_demo_data(n=500, seed=42):
         "donation_hour": hours,
         "previous_donations": repeat,
     })
-    # Synthetic labels are only for demonstrating supervised learning.
-    risk_probability = (
-        (data["amount"] > data["amount"].quantile(.985)).astype(float) * .45
-        + (data["donor_age_days"] < 5).astype(float) * .20
-        + (data["donation_hour"].isin([0, 1, 2, 3])).astype(float) * .10
-        + (data["previous_donations"] == 0).astype(float) * .10
-    )
-    data["fraud_label"] = (rng.random(n) < risk_probability).astype(int)
+    # This is simulated demonstration data, not real donor activity and not labelled fraud.
     return data
 
 def prepare_features(df):
@@ -198,20 +194,31 @@ def detect_anomalies(df, contamination=0.05):
     for i in range(len(result)):
         row_reasons = []
         for col in columns:
-            series = features[col]
+            series = features[col].dropna()
             val = features.iloc[i][col]
-            if pd.notna(val) and series.std() > 0:
-                z = abs((val - series.mean()) / (series.std() + 1e-9))
-                if z >= 3:
-                    row_reasons.append(f"{col} is unusually far from the dataset average")
+            if pd.notna(val) and len(series) > 0:
+                median = float(series.median())
+                mad = float((series - median).abs().median())
+                # Median absolute deviation is more resistant to extreme values than standard deviation.
+                if mad > 0:
+                    robust_distance = abs(float(val) - median) / (1.4826 * mad)
+                    if robust_distance >= 3.5:
+                        direction = "above" if float(val) > median else "below"
+                        row_reasons.append(f"{col} is unusually {direction} the dataset's typical value")
+                elif series.nunique() > 1:
+                    q1, q3 = float(series.quantile(.25)), float(series.quantile(.75))
+                    spread = q3 - q1
+                    if spread > 0 and (float(val) < q1 - 3 * spread or float(val) > q3 + 3 * spread):
+                        row_reasons.append(f"{col} is outside the usual observed range")
         if vote[i] == 2:
-            row_reasons.append("both anomaly models flagged this record")
+            row_reasons.append("Isolation Forest and Local Outlier Factor both marked this record unusual")
         elif vote[i] == 1:
-            row_reasons.append("one anomaly model flagged this record")
+            row_reasons.append("one of the two anomaly models marked this record unusual")
         if not row_reasons:
-            row_reasons.append("no strong unusual pattern detected")
+            row_reasons.append("the models found no strong unusual pattern in the available features")
         reasons.append("; ".join(row_reasons[:3]))
     result["explanation"] = reasons
+    result["score_interpretation"] = "Relative anomaly score; higher means more unusual, not probability of fraud"
     return result, columns
 
 def train_supervised_if_possible(df):
@@ -241,6 +248,9 @@ def train_supervised_if_possible(df):
     predictions = model.predict(x_test)
     metrics = {
         "accuracy": accuracy_score(y_test, predictions),
+        "precision": precision_score(y_test, predictions, zero_division=0),
+        "recall": recall_score(y_test, predictions, zero_division=0),
+        "f1": f1_score(y_test, predictions, zero_division=0),
         "report": classification_report(y_test, predictions, zero_division=0),
         "matrix": confusion_matrix(y_test, predictions).tolist(),
         "features": list(x_df.columns),
@@ -275,9 +285,14 @@ with st.sidebar:
     )
     st.markdown("---")
     st.caption("MACHINE LEARNING MONITORING")
-    st.markdown('<span class="pill pill-green">● SYSTEM READY</span>', unsafe_allow_html=True)
-    st.caption("Crowdfunding Fraud Prevention")
-    st.caption("Version 2.0 • Research prototype")
+    st.markdown('<span class="pill pill-green">● APPLICATION ONLINE</span>', unsafe_allow_html=True)
+    st.caption("Crowdfunding Donation Risk Review")
+    st.caption("Research prototype • Not a payment gateway")
+    try:
+        _configured_db = bool(os.getenv("DATABASE_URL", "") or st.secrets.get("DATABASE_URL", ""))
+    except Exception:
+        _configured_db = bool(os.getenv("DATABASE_URL", ""))
+    st.caption("Storage: PostgreSQL configured" if _configured_db else "Storage: local SQLite fallback")
 
 if "analysis_result" not in st.session_state:
     st.session_state.analysis_result = None
@@ -295,6 +310,11 @@ df = st.session_state.source_df
 # -------------------------------------------------------------------
 if page == "Overview":
     set_page_title("Donation Intelligence Overview", "Monitor donation activity, investigate unusual patterns and review risk signals.")
+    source_label = st.session_state.source_name
+    if source_label == "Demo dataset":
+        st.markdown('<div class="warning-banner"><b>DEMONSTRATION MODE</b> — These are simulated records for testing the software. They are not live donations, real donor accounts or confirmed fraud cases.</div>', unsafe_allow_html=True)
+    else:
+        st.markdown(f'<div class="source-banner"><b>DATA SOURCE:</b> Uploaded dataset — {source_label}. Figures below describe only the records currently loaded in this session.</div>', unsafe_allow_html=True)
     if st.session_state.analysis_result is not None:
         result = st.session_state.analysis_result
     else:
@@ -314,9 +334,9 @@ if page == "Overview":
     rate = (high + medium) / total * 100 if total else 0
     c1, c2, c3, c4 = st.columns(4)
     with c1: metric_card("Total donations", f"{total:,}", "Records currently loaded")
-    with c2: metric_card("High risk", f"{high:,}", "Requires priority review")
-    with c3: metric_card("Medium risk", f"{medium:,}", "Needs further investigation")
-    with c4: metric_card("Flagged rate", f"{rate:.1f}%", "High + medium risk")
+    with c2: metric_card("High-risk flags", f"{high:,}", "Priority human review")
+    with c3: metric_card("Medium-risk flags", f"{medium:,}", "Further review recommended")
+    with c4: metric_card("Records flagged", f"{rate:.1f}%", "Medium + high; not a fraud rate")
     st.write("")
     left, right = st.columns([1.5, 1])
     with left:
@@ -337,19 +357,20 @@ if page == "Overview":
         fig2.update_layout(height=310, margin=dict(l=5,r=5,t=10,b=5), showlegend=True)
         st.plotly_chart(fig2, use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
-    st.markdown("#### Latest flagged donations")
+    st.markdown("#### Latest records requiring review")
     flagged = result[result["risk_level"] != "Low"].sort_values("anomaly_score", ascending=False)
     if flagged.empty:
         st.success("No medium- or high-risk records were found in this analysis.")
     else:
         st.dataframe(flagged.head(8), use_container_width=True, hide_index=True)
-    st.caption("Important: A risk flag is an investigation signal, not proof that a donor committed fraud.")
+    st.caption("Risk levels are model-generated review priorities. An anomaly score is not a fraud probability, and a flag is not proof of wrongdoing.")
 
 # -------------------------------------------------------------------
 # ANALYSE DONATIONS
 # -------------------------------------------------------------------
 elif page == "Analyse Donations":
     set_page_title("Analyse Donations", "Run anomaly detection on an uploaded dataset or the built-in demonstration data.")
+    st.info("CrowdGuard identifies unusual patterns for human review. It does not verify fraud, identify a person's intent or automatically block a payment.")
     uploaded = st.file_uploader("Upload donation data (CSV)", type=["csv"], help="Include numeric fields such as amount, donor_age_days, donation_hour or previous_donations.")
     if uploaded is not None:
         try:
@@ -378,7 +399,25 @@ elif page == "Analyse Donations":
     result = st.session_state.analysis_result
     if result is not None:
         st.markdown("#### Analysis results")
-        st.dataframe(result.sort_values("anomaly_score", ascending=False), use_container_width=True, hide_index=True)
+        st.caption("Anomaly score: relative ranking within this dataset (0–100 scale). It is not a calibrated probability of fraud.")
+        sorted_result = result.sort_values("anomaly_score", ascending=False)
+        st.dataframe(sorted_result, use_container_width=True, hide_index=True)
+        id_candidates = [c for c in result.columns if c.lower() in ["donation_id", "transaction_id", "id"]]
+        if len(result) > 0:
+            st.markdown("#### Review an individual record")
+            if id_candidates:
+                id_col = id_candidates[0]
+                selected_id = st.selectbox("Select donation", result[id_col].astype(str).tolist())
+                selected_record = result[result[id_col].astype(str) == selected_id].iloc[0]
+            else:
+                selected_index = st.selectbox("Select record number", list(range(1, len(result) + 1)))
+                selected_record = result.iloc[selected_index - 1]
+            r1, r2, r3 = st.columns(3)
+            with r1: st.metric("Risk level", str(selected_record["risk_level"]))
+            with r2: st.metric("Anomaly score", f"{selected_record['anomaly_score']:.1f}/100")
+            with r3: st.metric("Model votes", f"{int(selected_record['model_votes'])}/2")
+            st.write("**Why it was flagged:** " + str(selected_record["explanation"]))
+            st.caption("Analyst action: verify the underlying donation details and supporting records before deciding whether escalation is appropriate.")
         st.download_button("Download analysis as CSV", result.to_csv(index=False).encode("utf-8"),
                            file_name="crowdguard_analysis.csv", mime="text/csv")
         if st.button("Save analysis to history"):
@@ -392,7 +431,8 @@ elif page == "Analyse Donations":
 # DATASET EXPLORER
 # -------------------------------------------------------------------
 elif page == "Dataset Explorer":
-    set_page_title("Dataset Explorer", "Inspect the uploaded donation records before running a model.")
+    set_page_title("Dataset Explorer", "Inspect the donation records before running a model.")
+    st.caption(f"Current source: {st.session_state.source_name}. If this says Demo dataset, the records are simulated.")
     uploaded = st.file_uploader("Choose a CSV dataset", type=["csv"], key="explorer_upload")
     if uploaded is not None:
         try:
@@ -445,13 +485,20 @@ elif page == "Model Lab":
     st.subheader("Supervised Random Forest")
     st.write("This model is only trained when your dataset contains verified labels, such as `fraud_label` (0 = normal, 1 = confirmed fraud). Do not treat synthetic demo labels as real-world evidence.")
     st.markdown('</div>', unsafe_allow_html=True)
-    if st.button("Train Random Forest if labels exist"):
+    if st.session_state.source_name == "Demo dataset":
+        st.warning("Supervised training is disabled for the built-in demonstration data because it has no independently verified fraud labels. Upload a dataset with confirmed labels to evaluate Random Forest.")
+    if st.button("Train Random Forest if labels exist", disabled=(st.session_state.source_name == "Demo dataset")):
         try:
             trained, message = train_supervised_if_possible(st.session_state.source_df)
             st.info(message)
             if trained:
                 model, metrics = trained
-                st.metric("Test accuracy", f"{metrics['accuracy']*100:.1f}%")
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Accuracy", f"{metrics['accuracy']*100:.1f}%")
+                m2.metric("Precision", f"{metrics['precision']*100:.1f}%")
+                m3.metric("Recall", f"{metrics['recall']*100:.1f}%")
+                m4.metric("F1-score", f"{metrics['f1']*100:.1f}%")
+                st.caption("These metrics are meaningful only if the uploaded labels are independently verified and the test set represents the intended use case.")
                 st.text("Classification report")
                 st.code(metrics["report"])
                 st.write("Confusion matrix")
@@ -482,7 +529,8 @@ elif page == "History":
                         st.error("Incorrect username or password.")
             st.stop()
     else:
-        st.warning("Admin credentials are not configured. Add ADMIN_USERNAME and ADMIN_PASSWORD in Streamlit Secrets to protect the history page.")
+        st.error("History is protected and unavailable until administrator credentials are configured in Streamlit Secrets (ADMIN_USERNAME and ADMIN_PASSWORD).")
+        st.stop()
     try:
         history = load_history()
         if history.empty:
@@ -500,8 +548,8 @@ elif page == "About":
     st.markdown("""
     <div class="panel">
     <h3>Project objective</h3>
-    CrowdGuard applies machine-learning anomaly detection to donation records to help platform administrators
-    identify transactions that may deserve additional review.
+    CrowdGuard is an academic research prototype that applies machine-learning anomaly detection to donation records
+    to help platform administrators identify transactions that may deserve additional review. The built-in records are simulated; uploaded records are analysed only for the current app session unless saved to history.
     <hr>
     <h3>How the system works</h3>
     <ol>
@@ -512,8 +560,10 @@ elif page == "About":
       <li>An administrator can review results and save an analysis run to the database.</li>
     </ol>
     <h3>Research and ethical limitation</h3>
-    An anomaly is not automatically fraud. The system supports human investigation and should not make
-    final accusations or automatically block donors. Model quality depends on representative, reliable data.
+    An anomaly is not automatically fraud. The anomaly score is a relative ranking, not a calibrated fraud probability.
+    The system supports human investigation and should not make final accusations or automatically block donors.
+    Model quality depends on representative, reliable data and independently verified labels.
     </div>
     """, unsafe_allow_html=True)
-    st.markdown("**Developer note:** For a valid supervised evaluation, use a dataset with verified fraud labels and evaluate precision, recall, F1-score and the confusion matrix.")
+    st.markdown("**Data persistence:** The default SQLite database is suitable for local testing. For durable history on a hosted deployment, configure a managed PostgreSQL `DATABASE_URL` in Streamlit Secrets. The local filesystem on a hosted app may be reset.")
+    st.markdown("**Developer note:** For a valid supervised evaluation, use independently verified fraud labels and evaluate precision, recall, F1-score and the confusion matrix. Do not report metrics from simulated labels as real-world model performance.")
